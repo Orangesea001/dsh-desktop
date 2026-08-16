@@ -3,7 +3,7 @@
   "version": "0.1.1",
   "description": "自建原生 arm64 Electron 桌面端，承载官方 DeepSeek Harness（跟随 @deepseek-ai/dsh 线）",
   "main": "main.js",
-  "author": "orangeocean",
+  "author": "Orangesea001",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
