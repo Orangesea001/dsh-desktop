@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, Tray, Menu, shell, dialog, Notification, nativeImage, globalShortcut, ipcMain } = require('electron');
+const { app, BrowserWindow, Tray, Menu, shell, dialog, Notification, nativeImage, globalShortcut, ipcMain, screen } = require('electron');
 const { spawn, execFileSync } = require('child_process');
 const { zstdCompressSync } = require('node:zlib');
 const path = require('path');
@@ -40,6 +40,7 @@ let updateMenuItem = null;
 let tokenMenuItem = null;
 let memoryMenuItem = null;
 let shortcutEnabled = true;  // 全局快捷键是否开启（持久化到 desktop-state.json）
+let windowBounds = null;     // 记住的窗口大小/位置（持久化到 desktop-state.json）
 
 // ---------------------------------------------------------------------------
 // 工具函数
@@ -283,19 +284,51 @@ function quickModels() {
   return DEFAULT_QUICK_MODELS;
 }
 
-function loadAppState() {
+function readAppState() {
   try {
     if (fs.existsSync(APP_STATE_PATH)) {
-      const s = JSON.parse(fs.readFileSync(APP_STATE_PATH, 'utf8'));
-      if (typeof s.globalShortcut === 'boolean') shortcutEnabled = s.globalShortcut;
+      return JSON.parse(fs.readFileSync(APP_STATE_PATH, 'utf8'));
     }
+  } catch (_) { /* 忽略 */ }
+  return {};
+}
+
+function writeAppState(state) {
+  try {
+    fs.writeFileSync(APP_STATE_PATH, JSON.stringify(state, null, 2), 'utf8');
   } catch (_) { /* 忽略 */ }
 }
 
+function loadAppState() {
+  const s = readAppState();
+  if (typeof s.globalShortcut === 'boolean') shortcutEnabled = s.globalShortcut;
+  if (s.windowBounds) windowBounds = s.windowBounds;
+}
+
 function persistState() {
+  const s = readAppState();
+  s.globalShortcut = shortcutEnabled;
+  writeAppState(s);
+}
+
+// 窗口位置是否落在某个显示器的可视区域内（防止显示器变化后窗口跑出屏幕）
+function isBoundsVisible(b) {
+  if (!b || typeof b.x !== 'number' || typeof b.width !== 'number') return false;
   try {
-    fs.writeFileSync(APP_STATE_PATH, JSON.stringify({ globalShortcut: shortcutEnabled }, null, 2), 'utf8');
-  } catch (_) { /* 忽略 */ }
+    return screen.getAllDisplays().some((d) => {
+      const a = d.workArea;
+      return b.x < a.x + a.width && b.x + b.width > a.x &&
+             b.y < a.y + a.height && b.y + b.height > a.y;
+    });
+  } catch (_) { return false; }
+}
+
+function saveWindowBounds() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const b = mainWindow.getBounds();
+  const s = readAppState();
+  s.windowBounds = { x: b.x, y: b.y, width: b.width, height: b.height, maximized: mainWindow.isMaximized() };
+  writeAppState(s);
 }
 
 // ---------------------------------------------------------------------------
@@ -554,8 +587,25 @@ function createWindow() {
     winOpts.transparent = false;
   }
 
+  // 恢复上次的窗口大小/位置（仅当仍落在某个显示器可视区域内）
+  if (windowBounds && isBoundsVisible(windowBounds)) {
+    winOpts.x = windowBounds.x;
+    winOpts.y = windowBounds.y;
+    winOpts.width = windowBounds.width;
+    winOpts.height = windowBounds.height;
+  }
+
   const win = new BrowserWindow(winOpts);
   win.loadURL(BASE_URL);
+
+  // 记住窗口大小/位置（防抖 500ms，避免拖动/缩放时频繁写盘）
+  let boundsTimer = null;
+  const scheduleBoundsSave = () => {
+    clearTimeout(boundsTimer);
+    boundsTimer = setTimeout(() => saveWindowBounds(), 500);
+  };
+  win.on('resize', scheduleBoundsSave);
+  win.on('move', scheduleBoundsSave);
 
   if (advancedMode) {
     // 高级模式：注入顶部拖动区（可拖动窗口，高度可调）
@@ -572,7 +622,10 @@ function createWindow() {
     });
   }
 
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => {
+    if (windowBounds && windowBounds.maximized) win.maximize();
+    win.show();
+  });
   // 关窗隐藏到托盘
   win.on('close', (e) => {
     if (!quitting) {
@@ -890,7 +943,7 @@ if (!gotLock) {
     });
   });
 
-  app.on('before-quit', () => { quitting = true; });
+  app.on('before-quit', () => { quitting = true; saveWindowBounds(); });
   app.on('will-quit', () => globalShortcut.unregisterAll());
   app.on('window-all-closed', () => {
     // 关窗只隐藏，不退出（macOS 语义）
