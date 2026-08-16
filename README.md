@@ -96,10 +96,9 @@ dsh-desktop/
 - `electron`、`electron-builder`（devDependencies）
 - `@deepseek-ai/dsh`、`pnpm`（dependencies，即自带运行时）
 
-### 准备自带运行时（Node 二进制）
-`runtime/node` 是构建时从本机 arm64 Node 复制的独立二进制，**不入库**。构建/打包前先执行：
+### 自带运行时（Node 二进制）
+`runtime/node` 是 arm64 Node 独立二进制，**已随仓库提交**（clone 即可用）。如需更换 Node 版本，替换它即可：
 ```bash
-mkdir -p runtime
 cp /opt/homebrew/bin/node runtime/node   # 或用你本机的 arm64 node 路径
 chmod +x runtime/node
 ```

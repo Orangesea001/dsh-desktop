@@ -4,9 +4,6 @@ release/
 *.dmg
 *.app
 
-# 自带运行时里的 Node 二进制（构建时从系统复制，不入库）
-runtime/node
-
 # 图标中间产物
 build/icon.iconset/
 build/tray.svg
