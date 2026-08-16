@@ -522,6 +522,34 @@ function openSessionManager() {
 // 服务管理
 // ---------------------------------------------------------------------------
 
+// 服务启动超时：弹出错误提示，引导查看日志，支持重试
+function showServiceError() {
+  const logPath = LOG_PATH;
+  let tail = '';
+  try {
+    const lines = fs.readFileSync(logPath, 'utf8').trim().split('\n');
+    tail = lines.slice(-8).join('\n');
+  } catch (_) { /* 忽略 */ }
+  const detail = (tail ? `最近日志：\n\n${tail}\n\n` : '') + `完整日志：${logPath}`;
+  dialog.showMessageBox({
+    type: 'error',
+    title: 'DeepSeek Harness',
+    message: '服务启动超时',
+    detail,
+    buttons: ['打开日志', '重试', '取消'],
+    defaultId: 0,
+    cancelId: 2,
+  }).then(({ response }) => {
+    if (response === 0) {
+      shell.openPath(logPath);
+    } else if (response === 1) {
+      ensureServiceRunning().then((ok) => {
+        if (ok && mainWindow) mainWindow.loadURL(BASE_URL);
+      });
+    }
+  });
+}
+
 async function ensureServiceRunning() {
   if (await portOpen('127.0.0.1', PORT)) return true;
   // 启动服务（detach，独立于 App 生命周期）
@@ -543,6 +571,7 @@ async function ensureServiceRunning() {
     if (await portOpen('127.0.0.1', PORT)) return true;
     await new Promise((r) => setTimeout(r, 1000));
   }
+  showServiceError();
   return false;
 }
 
