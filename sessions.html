@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>会话管理</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+    font-size: 13px;
+    background: #f5f5f7;
+    color: #1d1d1f;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: #1e1e20; color: #f5f5f7; }
+    .session { background: #2a2a2d; }
+    .session:hover { background: #333336; }
+    input { background: #2a2a2d; color: #f5f5f7; border-color: #444; }
+    button { background: #3a3a3d; color: #f5f5f7; border-color: #555; }
+  }
+  header {
+    position: sticky; top: 0;
+    padding: 14px 16px 10px;
+    background: rgba(245,245,247,0.92);
+    backdrop-filter: saturate(180%) blur(10px);
+    border-bottom: 1px solid rgba(0,0,0,0.08);
+    z-index: 2;
+  }
+  @media (prefers-color-scheme: dark) {
+    header { background: rgba(30,30,32,0.92); border-bottom-color: rgba(255,255,255,0.08); }
+  }
+  h1 { margin: 0 0 10px; font-size: 16px; font-weight: 600; }
+  .toolbar { display: flex; gap: 8px; }
+  input {
+    flex: 1; padding: 6px 10px; border-radius: 8px;
+    border: 1px solid #d2d2d7; background: #fff; color: #1d1d1f; outline: none;
+  }
+  button {
+    padding: 6px 12px; border-radius: 8px; cursor: pointer;
+    border: 1px solid #d2d2d7; background: #fff; color: #1d1d1f;
+  }
+  button:hover { filter: brightness(0.97); }
+  ul { list-style: none; margin: 0; padding: 8px; }
+  .session {
+    padding: 10px 12px; margin-bottom: 8px; border-radius: 10px;
+    background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+  .session:hover { background: #fafafa; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .title { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta { color: #888; margin-top: 3px; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .actions button { font-size: 11px; padding: 4px 8px; }
+  .danger { color: #d70015; }
+  .empty { text-align: center; color: #888; padding: 40px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>会话管理</h1>
+  <div class="toolbar">
+    <input id="search" placeholder="搜索标题或目录…">
+    <button id="refresh">刷新</button>
+    <button id="openMain">打开主界面</button>
+  </div>
+</header>
+<ul id="list"></ul>
+
+<script>
+  let all = [];
+
+  function fmtDate(ms) {
+    if (!ms) return '未知时间';
+    const d = new Date(ms);
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+
+  function el(tag, className, text) {
+    const e = document.createElement(tag);
+    if (className) e.className = className;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function render() {
+    const q = document.getElementById('search').value.trim().toLowerCase();
+    const filtered = all.filter((s) =>
+      !q || (s.title + ' ' + s.cwd).toLowerCase().includes(q));
+    const ul = document.getElementById('list');
+    ul.innerHTML = '';
+    if (!filtered.length) {
+      ul.appendChild(el('li', 'empty', all.length ? '没有匹配的会话' : '暂无会话'));
+      return;
+    }
+    for (const s of filtered) {
+      const li = el('li', 'session');
+
+      const row = el('div', 'row');
+      const left = el('div');
+      left.style.cssText = 'flex:1;min-width:0;';
+      left.appendChild(el('div', 'title', s.title));
+      const meta = `${s.cwd || '(无目录)'} · ${fmtDate(s.lastPromptAt || s.createdAt)} · ${s.turns} 轮 · ${s.decodeTokens} tok`;
+      left.appendChild(el('div', 'meta', meta));
+      row.appendChild(left);
+
+      const actions = el('div', 'actions');
+      const btnReveal = el('button', '', '在 Finder 显示');
+      btnReveal.onclick = () => window.sessionsApi.reveal(s.id);
+      const btnCopy = el('button', '', '复制 ID');
+      btnCopy.onclick = () => navigator.clipboard.writeText(s.id).then(() => flash(btnCopy, '已复制'));
+      const btnRename = el('button', '', '重命名');
+      btnRename.onclick = async () => {
+        const cur = (s.title && s.title !== '(未命名)' && s.title !== '(未索引)') ? s.title : '';
+        const newTitle = prompt('输入新标题：', cur);
+        if (newTitle === null || !newTitle.trim()) return;
+        const r = await window.sessionsApi.rename(s.id, newTitle);
+        if (r && r.ok) flash(btnRename, '已改名');
+        else alert(r && r.error ? r.error : '重命名失败');
+        load();
+      };
+      const btnDel = el('button', 'danger', '删除');
+      btnDel.onclick = async () => {
+        if (!confirm(`确定删除会话「${s.title}」？此操作不可撤销。`)) return;
+        await window.sessionsApi.delete(s.id);
+        load();
+      };
+      actions.appendChild(btnReveal);
+      actions.appendChild(btnCopy);
+      actions.appendChild(btnRename);
+      actions.appendChild(btnDel);
+      row.appendChild(actions);
+
+      li.appendChild(row);
+      ul.appendChild(li);
+    }
+  }
+
+  function flash(btn, text) {
+    const old = btn.textContent;
+    btn.textContent = text;
+    setTimeout(() => { btn.textContent = old; }, 1000);
+  }
+
+  async function load() {
+    all = await window.sessionsApi.list();
+    render();
+  }
+
+  document.getElementById('search').addEventListener('input', render);
+  document.getElementById('refresh').addEventListener('click', load);
+  document.getElementById('openMain').addEventListener('click', () => window.sessionsApi.openMain());
+
+  load();
+</script>
+</body>
+</html>

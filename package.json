@@ -1,0 +1,45 @@
+{
+  "name": "dsh-desktop-self",
+  "version": "0.1.1",
+  "description": "自建原生 arm64 Electron 桌面端，承载官方 DeepSeek Harness（跟随 @deepseek-ai/dsh 线）",
+  "main": "main.js",
+  "author": "orangeocean",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder",
+    "dist:mac": "electron-builder --mac"
+  },
+  "build": {
+    "appId": "local.deepseek.dsh.harness.self",
+    "productName": "DeepSeek Harness 自建版",
+    "artifactName": "DeepSeek-Harness-${version}-${arch}.${ext}",
+    "directories": {
+      "output": "release"
+    },
+    "asar": false,
+    "npmRebuild": false,
+    "electronDist": "node_modules/electron/dist",
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.developer-tools",
+      "identity": null,
+      "icon": "build/icon.icns"
+    }
+  },
+  "devDependencies": {
+    "electron": "^43.4.0",
+    "electron-builder": "^26.15.3"
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh": "^0.1.0-rc.6",
+    "pnpm": "^11.22.0"
+  }
+}

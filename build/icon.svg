@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1230"/>
+      <stop offset="0.45" stop-color="#4D6BFE"/>
+      <stop offset="1" stop-color="#2dd4bf"/>
+    </linearGradient>
+    <linearGradient id="whale" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#dbeafe"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="1024" height="1024" rx="205" fill="url(#bg)"/>
+  <g>
+    <path fill="url(#whale)" d="
+      M 256 578
+      C 256 490 332 446 438 442
+      C 562 438 664 470 718 522
+      C 744 480 792 462 838 480
+      C 802 512 786 528 780 544
+      C 792 568 806 594 790 608
+      C 754 584 732 574 710 568
+      C 636 620 512 632 416 622
+      C 316 612 256 638 256 578
+      Z
+    "/>
+    <path fill="#dbeafe" d="
+      M 470 614
+      C 460 654 478 690 530 696
+      C 508 678 496 656 492 628
+      C 486 620 476 616 470 614
+      Z
+    "/>
+    <circle cx="352" cy="532" r="20" fill="#0b1230"/>
+  </g>
+</svg>
